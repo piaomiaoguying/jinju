@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>金句 · 沉浸</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background: #0a0a0f;
+            font-family: 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', 'STSong', serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* 动态背景光晕 */
+        .bg-glow {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bg-glow::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 80vmax;
+            height: 80vmax;
+            background: radial-gradient(circle, rgba(120, 80, 200, 0.12) 0%, transparent 60%);
+            transform: translate(-50%, -50%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+
+        .bg-glow::after {
+            content: '';
+            position: absolute;
+            top: 30%;
+            left: 30%;
+            width: 60vmax;
+            height: 60vmax;
+            background: radial-gradient(circle, rgba(80, 160, 220, 0.08) 0%, transparent 50%);
+            transform: translate(-50%, -50%);
+            animation: drift 12s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.6; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+        }
+
+        @keyframes drift {
+            0% { transform: translate(-50%, -50%) translate(0, 0); }
+            100% { transform: translate(-50%, -50%) translate(5vmax, 3vmax); }
+        }
+
+        /* 内容区域 */
+        .content {
+            position: relative;
+            z-index: 1;
+            width: 90%;
+            max-width: 1400px;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .quote-text {
+            font-size: clamp(2rem, 5vw, 5rem);
+            line-height: 1.6;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            min-height: 3em;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 艺术渐变字 */
+        .quote-text .char {
+            display: inline-block;
+            background: linear-gradient(
+                135deg,
+                #e0c3fc 0%,
+                #8ec5fc 30%,
+                #c2e9fb 60%,
+                #fbc2eb 100%
+            );
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: none;
+            opacity: 0;
+            transform: translateY(10px);
+            animation: charIn 0.4s ease forwards;
+        }
+
+        @keyframes charIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 光标闪烁 */
+        .cursor {
+            display: inline-block;
+            width: 3px;
+            height: 1.2em;
+            background: linear-gradient(180deg, #e0c3fc, #8ec5fc);
+            margin-left: 0.1em;
+            vertical-align: text-bottom;
+            animation: blink 0.8s step-end infinite;
+            border-radius: 2px;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .quote-author {
+            margin-top: 3rem;
+            font-size: clamp(1rem, 2vw, 1.8rem);
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 0.3em;
+            opacity: 0;
+            transition: opacity 1.5s ease;
+            font-weight: 400;
+        }
+
+        .quote-author.visible {
+            opacity: 1;
+        }
+
+        /* 底部进度条 */
+        .progress-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #e0c3fc, #8ec5fc, #c2e9fb);
+            width: 0%;
+            transition: width 0.1s linear;
+            z-index: 2;
+        }
+
+        /* 提示文字 */
+        .hint {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.15);
+            letter-spacing: 0.2em;
+            z-index: 2;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+
+    <div class="content">
+        <div class="quote-text" id="quoteText"></div>
+        <div class="quote-author" id="quoteAuthor"></div>
+    </div>
+
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="hint">点击屏幕或按空格切换 · 每 30 秒自动更新 · 按 F 进入全屏</div>
+
+    <script>
+        const quotesLibrary = [
+            // ===== 治愈心灵 =====
+            { text: "不为模糊不清的未来担忧，只为清清楚楚的现在努力", author: "佚名" },
+            { text: "心若向阳，无畏悲伤", author: "佚名" },
+            { text: "生活不是等待暴风雨过去，而是学会在雨中跳舞", author: "维维安·格林" },
+            { text: "万物皆有裂痕，那是光照进来的地方", author: "莱昂纳德·科恩" },
+            { text: "你若爱，生活哪里都可爱；你若恨，生活哪里都可恨", author: "丰子恺" },
+            { text: "生活明朗，万物可爱", author: "佚名" },
+            { text: "人间值得，未来可期", author: "佚名" },
+            { text: "世上只有一种英雄主义，就是在认清生活真相之后依然热爱生活", author: "罗曼·罗兰" },
+            { text: "世界以痛吻我，要我报之以歌", author: "泰戈尔" },
+            { text: "如果你因失去了太阳而流泪，那么你也将失去群星了", author: "泰戈尔" },
+            { text: "不要着急，最好的总会在最不经意的时候出现", author: "泰戈尔" },
+            { text: "一念放下，万般自在", author: "佚名" },
+            { text: "春有百花秋有月，夏有凉风冬有雪，若无闲事挂心头，便是人间好时节", author: "慧开禅师" },
+            { text: "心若简单，生活就简单；心若复杂，生活就充满痛苦", author: "佚名" },
+            { text: "快乐不是因为拥有的多，而是计较的少", author: "佚名" },
+            { text: "与其抱怨黑暗，不如点亮蜡烛", author: "佚名" },
+            { text: "昨天是历史，明天是谜团，今天是礼物", author: "《功夫熊猫》" },
+            { text: "接纳自己的不完美，才是完美的开始", author: "佚名" },
+            { text: "最好的放生，就是放过自己", author: "佚名" },
+            { text: "当你不再期待别人的认可，你就自由了", author: "佚名" },
+            { text: "我们都生活在阴沟里，但仍有人仰望星空", author: "王尔德" },
+            { text: "生活不可能像你想象得那么好，但也不会像你想象得那么糟", author: "莫泊桑" },
+            { text: "人间有味是清欢", author: "苏轼" },
+            { text: "采菊东篱下，悠然见南山", author: "陶渊明" },
+            { text: "万物静观皆自得，四时佳兴与人同", author: "程颢" },
+            { text: "且听风吟，静待花开", author: "佚名" },
+            { text: "温柔半两，从容一生", author: "佚名" },
+            { text: "心怀浪漫宇宙，也珍惜人间日常", author: "佚名" },
+            { text: "一生温暖纯良，不舍爱与自由", author: "佚名" },
+            { text: "人间烟火气，最抚凡人心", author: "佚名" },
+            { text: "既然无处可逃，不如喜悦；既然没有净土，不如静心", author: "佚名" },
+            { text: "别慌，月亮也正在大海某处迷茫", author: "佚名" },
+            { text: "愿你被世界温柔以待", author: "佚名" },
+            { text: "一切都是最好的安排", author: "佚名" },
+            { text: "如果事与愿违，请相信一定另有安排", author: "佚名" },
+            { text: "不知原谅什么，诚觉世事尽可原谅", author: "木心" },
+            { text: "此心安处是吾乡", author: "苏轼" },
+            { text: "把酒祝东风，且共从容", author: "欧阳修" },
+            { text: "行到水穷处，坐看云起时", author: "王维" },
+            { text: "宠辱不惊，看庭前花开花落；去留无意，望天上云卷云舒", author: "陈继儒" },
+            { text: "允许一切发生，生活不过是见招拆招", author: "佚名" },
+            { text: "凡事发生，皆有利于我", author: "佚名" },
+            { text: "你不必活成别人喜欢的样子", author: "佚名" },
+            { text: "愿你出走半生，归来仍是少年", author: "佚名" },
+            { text: "不是所有的日子都光芒万丈，但每一天都值得认真度过", author: "佚名" },
+            { text: "我们曾如此期盼外界的认可，到最后才知道，世界是自己的，与他人毫无关系", author: "杨绛" },
+            { text: "一个人经过不同程度的锻炼，就获得不同程度的修养", author: "杨绛" },
+            { text: "人虽然渺小，人生虽然短促，但是人能学、人能修身、人能自我完善", author: "杨绛" },
+            // ===== 缓解焦虑 =====
+            { text: "你担心的事情，90%都不会发生", author: "佚名" },
+            { text: "焦虑的反义词是具体", author: "佚名" },
+            { text: "不要提前焦虑，也不要预知烦恼，生活就是见招拆招", author: "佚名" },
+            { text: "你的情绪很贵，不要和烂人烂事纠缠", author: "佚名" },
+            { text: "慢慢来，比较快", author: "佚名" },
+            { text: "余生很长，何必慌张", author: "佚名" },
+            { text: "允许自己慢一点，不是所有人都在赶路", author: "佚名" },
+            { text: "不乱于心，不困于情，不畏将来，不念过往", author: "丰子恺" },
+            { text: "既往不恋，当下不杂，未来不迎", author: "曾国藩" },
+            { text: "过去心不可得，现在心不可得，未来心不可得", author: "《金刚经》" },
+            { text: "心无挂碍，无挂碍故，无有恐怖", author: "《心经》" },
+            { text: "平常心是道", author: "赵州禅师" },
+            { text: "焦虑说明你在乎，在乎说明你用心", author: "佚名" },
+            { text: "把焦虑交给时间，把当下交给自己", author: "佚名" },
+            { text: "每个人都有自己的时区，你没有迟到，也没有早到", author: "佚名" },
+            { text: "不必羡慕别人的进度，你有你的节奏", author: "佚名" },
+            { text: "你不需要一下子解决所有问题，一步一步来就好", author: "佚名" },
+            { text: "所有的紧张不安，都会在某一天变得云淡风轻", author: "佚名" },
+            { text: "低谷期不是结束，是转弯", author: "佚名" },
+            { text: "你不必什么都扛，累了就歇一歇", author: "佚名" },
+            { text: "别和自己过不去，你已经在尽力了", author: "佚名" },
+            { text: "迷茫不可怕，说明你还在寻找；焦虑不可怕，说明你在乎", author: "佚名" },
+            { text: "所有的焦虑，都来自于对未来的不确定和对过去的执念", author: "佚名" },
+            { text: "把期望降低，把依赖变少，你会过得很好", author: "佚名" },
+            { text: "你所有的焦虑和担忧，大多不会发生", author: "佚名" },
+            // ===== 鼓起勇气 =====
+            { text: "纵有疾风起，人生不言弃", author: "《起风了》" },
+            { text: "真正的勇气不是没有恐惧，而是带着恐惧前行", author: "纳尔逊·曼德拉" },
+            { text: "既然选择了远方，便只顾风雨兼程", author: "汪国真" },
+            { text: "没有比人更高的山，没有比脚更长的路", author: "汪国真" },
+            { text: "每一个不曾起舞的日子，都是对生命的辜负", author: "尼采" },
+            { text: "勇气不是不害怕，而是即便害怕，依然选择前行", author: "佚名" },
+            { text: "成功不是终点，失败也不是终结，唯有勇气才是永恒", author: "丘吉尔" },
+            { text: "莫听穿林打叶声，何妨吟啸且徐行", author: "苏轼" },
+            { text: "长风破浪会有时，直挂云帆济沧海", author: "李白" },
+            { text: "天生我材必有用，千金散尽还复来", author: "李白" },
+            { text: "仰天大笑出门去，我辈岂是蓬蒿人", author: "李白" },
+            { text: "千磨万击还坚劲，任尔东西南北风", author: "郑燮" },
+            { text: "星光不问赶路人，时光不负有心人", author: "佚名" },
+            { text: "我走得很慢，但我从不后退", author: "林肯" },
+            { text: "不要温和地走进那个良夜", author: "狄兰·托马斯" },
+            { text: "起风了，唯有努力生存", author: "《起风了》" },
+            { text: "逆风的方向，更适合飞翔，我不怕千万人阻挡，只怕自己投降", author: "五月天" },
+            { text: "做你自己，因为别的都有人做了", author: "王尔德" },
+            { text: "做最真实的自己，总比做别人的影子好", author: "佚名" },
+            { text: "我要有能做我自己的自由，和敢做我自己的胆量", author: "林语堂" },
+            { text: "走自己的路，让别人说去吧", author: "但丁" },
+            { text: "人不可有傲气，但不可无傲骨", author: "徐悲鸿" },
+            { text: "岁月不饶人，我亦未曾饶过岁月", author: "木心" },
+            { text: "我们终此一生，就是要摆脱他人的期待，找到真正的自己", author: "伍绮诗" },
+            { text: "凡是过往，皆为序章", author: "莎士比亚" },
+            { text: "所有的伟大，都源于一个勇敢的开始", author: "佚名" },
+            { text: "所谓无底深渊，下去也是前程万里", author: "木心" },
+            { text: "一个人只拥有此生此世是不够的，他还应该拥有诗意的世界", author: "王小波" },
+            // ===== 坚韧前行 =====
+            { text: "生活总是让我们遍体鳞伤，但到后来，那些受伤的地方一定会变成我们最强壮的地方", author: "海明威" },
+            { text: "生命中最伟大的光辉不在于永不坠落，而在于坠落后总能再度升起", author: "曼德拉" },
+            { text: "种一棵树最好的时间是十年前，其次是现在", author: "丹比萨·莫约" },
+            { text: "人生没有白走的路，每一步都算数", author: "李宗盛" },
+            { text: "山重水复疑无路，柳暗花明又一村", author: "陆游" },
+            { text: "沉舟侧畔千帆过，病树前头万木春", author: "刘禹锡" },
+            { text: "当你穿过了暴风雨，你就不再是原来那个人了", author: "村上春树" },
+            { text: "不是因为看到希望才坚持，而是坚持了才能看到希望", author: "佚名" },
+            { text: "慢慢来，谁还没有一个努力的过程", author: "佚名" },
+            { text: "宝剑锋从磨砺出，梅花香自苦寒来", author: "佚名" },
+            { text: "野火烧不尽，春风吹又生", author: "白居易" },
+            { text: "千淘万漉虽辛苦，吹尽狂沙始到金", author: "刘禹锡" },
+            { text: "锲而不舍，金石可镂", author: "荀子" },
+            { text: "只要你不放弃，生活就不会放弃你", author: "佚名" },
+            { text: "当你觉得为时已晚的时候，恰恰是最早的时候", author: "佚名" },
+            { text: "没有失败，只有暂时停止成功", author: "佚名" },
+            { text: "每一个优秀的人，都有一段沉默的时光", author: "佚名" },
+            { text: "你不能控制风向，但你可以调整风帆", author: "佚名" },
+            { text: "人生就像骑自行车，想保持平衡就得往前走", author: "爱因斯坦" },
+            { text: "行动是治愈恐惧的良药，而犹豫拖延将不断滋养恐惧", author: "佚名" },
+            { text: "命运给你一个比别人低的起点，是想告诉你，让你用一生去奋斗出一个绝地反击的故事", author: "佚名" },
+            { text: "莫愁前路无知己，天下谁人不识君", author: "高适" },
+            { text: "路漫漫其修远兮，吾将上下而求索", author: "屈原" },
+            { text: "你现在的努力，是为了未来的你有更多选择的权利", author: "佚名" },
+            { text: "两岸猿声啼不住，轻舟已过万重山", author: "李白" },
+            { text: "回首向来萧瑟处，归去，也无风雨也无晴", author: "苏轼" },
+            { text: "每一次克制自己，都意味着比以前更强大", author: "高尔基" },
+            { text: "人生最大的光荣不在于永不失败，而在于能屡仆屡起", author: "拿破仑" },
+            { text: "认真生活，就能找到生活藏起来的糖果", author: "佚名" },
+            { text: "你只管努力，剩下的交给时间", author: "佚名" },
+            { text: "追风赶月莫停留，平芜尽处是春山", author: "佚名" },
+            { text: "保持热爱，奔赴山海", author: "佚名" },
+            { text: "山高路远，看世界，也找自己", author: "佚名" },
+            { text: "但行好事，莫问前程", author: "佚名" },
+            { text: "且将新火试新茶，诗酒趁年华", author: "苏轼" },
+            { text: "从明天起，做一个幸福的人，喂马、劈柴、周游世界", author: "海子" },
+            { text: "面朝大海，春暖花开", author: "海子" },
+            { text: "要有最朴素的生活和最遥远的梦想，即使天寒地冻、路远马亡", author: "海子" },
+            { text: "不亏待每一份热情，不讨好任何一份冷漠", author: "佚名" },
+            { text: "把热爱做到极致，便成了价值", author: "佚名" },
+            { text: "当全世界都说放弃的时候，请告诉自己再试一次", author: "佚名" },
+            // ===== 温柔待己 =====
+            { text: "允许自己偶尔脆弱，允许自己暂时不勇敢", author: "佚名" },
+            { text: "你不必急于赶路，人生不是比赛", author: "佚名" },
+            { text: "休息不是偷懒，是为了走更远的路", author: "佚名" },
+            { text: "对自己温柔一点，你只不过是宇宙的孩子", author: "佚名" },
+            { text: "人生没有标准答案，你的答案就是最好的答案", author: "佚名" },
+            { text: "你已经在很努力地生活了，请对自己好一点", author: "佚名" },
+            { text: "别人的节奏不是你的节奏", author: "佚名" },
+            { text: "不完美也是一种独特", author: "佚名" },
+            { text: "你不是在浪费时间，你是在积蓄力量", author: "佚名" },
+            { text: "低落的时候就低落吧，情绪也需要休息", author: "佚名" },
+            { text: "世界那么大，人生那么长，总会有你的一席之地", author: "佚名" },
+            { text: "你已经足够好了，只是你还不知道而已", author: "佚名" },
+            { text: "没有人在巅峰待一辈子，低谷也只是暂时的", author: "佚名" },
+            { text: "放过自己，是终身浪漫的开始", author: "佚名" },
+            { text: "不开心就不开心，不必假装开心", author: "佚名" },
+            { text: "人生不是一条直线，弯路也是路", author: "佚名" },
+            { text: "你比自己想象的更强大，也比自己认为的更脆弱", author: "佚名" },
+            { text: "长大不是为了变成不动声色的人，而是学会一边哭一边走", author: "佚名" },
+            { text: "想哭就哭吧，哭完了继续走", author: "佚名" },
+            { text: "生活的真相是，你什么都能扛过去", author: "佚名" },
+            { text: "你不必事事完美，也不必时时坚强", author: "佚名" },
+            { text: "别把自己逼太紧，弦绷太紧会断", author: "佚名" },
+            { text: "所有的失去，都会以另一种方式归来", author: "佚名" },
+            { text: "偶尔停下来也没关系，风景也很好", author: "佚名" },
+            { text: "不快乐的日子，也是生命的一部分", author: "佚名" },
+            { text: "不要总是和别人比，你是唯一的你", author: "佚名" },
+            { text: "你的存在本身就有意义", author: "佚名" },
+            { text: "有些事不必想通，想不通也是一种答案", author: "佚名" },
+            { text: "崩溃也没关系，重建就好了", author: "佚名" },
+            { text: "有些路很远，走下去会很累，可是不走会后悔", author: "佚名" },
+            { text: "人生是一场体验，不是一场考试", author: "佚名" },
+            { text: "不要拿别人的尺子量自己的人生", author: "佚名" },
+            { text: "你就是你，不需要任何理由", author: "佚名" },
+            { text: "你不需要向任何人证明什么", author: "佚名" },
+            { text: "不必假装坚强，真实的你更有力量", author: "佚名" },
+            { text: "你不需要变得更好才值得被爱", author: "佚名" },
+            { text: "累的时候，停下来看看天空", author: "佚名" },
+            { text: "有人爱晚开的花，有人爱早起的鸟，你是哪种都没关系", author: "佚名" },
+            { text: "你已经做得够好了，剩下的交给时间", author: "佚名" },
+            { text: "把心放宽，把事看淡", author: "佚名" },
+            { text: "坏日子总会过去，好日子正在路上", author: "佚名" },
+            { text: "接纳不完美的自己，是最大的勇气", author: "佚名" },
+            { text: "不是所有的坚持都有意义，放弃也是一种选择", author: "佚名" },
+            { text: "先照顾好自己，再照顾世界", author: "佚名" },
+            { text: "你要先爱自己，才能爱别人", author: "佚名" },
+            { text: "学会说不，是爱自己的第一步", author: "佚名" },
+            { text: "你值得被温柔对待", author: "佚名" },
+            { text: "人生没有白吃的苦，每一口都算数", author: "佚名" },
+            { text: "生活就是一边受伤，一边学会坚强", author: "佚名" },
+            { text: "没有过不去的坎，只有过不去的心", author: "佚名" },
+            { text: "别为打翻的牛奶哭泣", author: "佚名" },
+            { text: "每一个难过的时候，都是成长的时候", author: "佚名" },
+            { text: "不必太纠结于当下，也不必太忧虑未来", author: "佚名" },
+            { text: "你可以难过，但不能停下", author: "佚名" },
+            { text: "内心的平静，才是最大的力量", author: "佚名" },
+            { text: "接受不能改变的，改变能够改变的", author: "佚名" },
+            { text: "放下不是认输，而是放过自己", author: "佚名" },
+            { text: "生活的样子，取决于你看待它的角度", author: "佚名" },
+            { text: "人生就像一杯茶，不会苦一辈子，但总会苦一阵子", author: "佚名" },
+            { text: "爱自己，是终身浪漫的开始", author: "王尔德" },
+            { text: "今天不开心没关系，明天也不一定开心，但总会好的", author: "佚名" },
+            { text: "所谓的松弛感，就是允许自己搞砸", author: "佚名" },
+            { text: "别人的看法只是参考，你不开心就不参考", author: "佚名" },
+            { text: "你不必那么优秀，拿得出手就行，有退路就行", author: "佚名" },
+            { text: "不要为了迎合所有人，把自己过得这么累", author: "佚名" },
+            { text: "你不需要所有人都喜欢你，有几个人真心喜欢你就够了", author: "佚名" },
+            { text: "讨好所有人，就是亏待自己", author: "佚名" },
+            // ===== 古典力量 =====
+            { text: "天行健，君子以自强不息", author: "《周易》" },
+            { text: "岁寒，然后知松柏之后凋也", author: "孔子" },
+            { text: "仁者不忧，知者不惑，勇者不惧", author: "孔子" },
+            { text: "往者不可谏，来者犹可追", author: "孔子" },
+            { text: "穷则独善其身，达则兼济天下", author: "孟子" },
+            { text: "生于忧患，死于安乐", author: "孟子" },
+            { text: "天将降大任于斯人也，必先苦其心志", author: "孟子" },
+            { text: "富贵不能淫，贫贱不能移，威武不能屈", author: "孟子" },
+            { text: "吾善养吾浩然之气", author: "孟子" },
+            { text: "塞翁失马，焉知非福", author: "《淮南子》" },
+            { text: "不畏浮云遮望眼，自缘身在最高层", author: "王安石" },
+            { text: "欲穷千里目，更上一层楼", author: "王之涣" },
+            { text: "一蓑烟雨任平生", author: "苏轼" },
+            { text: "人生如逆旅，我亦是行人", author: "苏轼" },
+            { text: "竹密不妨流水过，山高岂碍白云飞", author: "佚名" },
+            { text: "照见五蕴皆空，度一切苦厄", author: "《心经》" },
+            { text: "不怕念起，只怕觉迟", author: "佚名" },
+            { text: "行亦禅，坐亦禅，语默动静体安然", author: "佚名" },
+            { text: "苦海无边，回头是岸", author: "佚名" },
+            { text: "千江有水千江月，万里无云万里天", author: "《嘉泰普灯录》" },
+            { text: "士不可以不弘毅，任重而道远", author: "曾子" },
+            { text: "会当凌绝顶，一览众山小", author: "杜甫" },
+            { text: "人生应该如蜡烛一样，从顶燃到底，一直都是光明的", author: "萧楚女" },
+            { text: "有志者事竟成，破釜沉舟，百二秦关终属楚", author: "蒲松龄" },
+            { text: "苦心人天不负，卧薪尝胆，三千越甲可吞吴", author: "蒲松龄" },
+            { text: "不飞则已，一飞冲天；不鸣则已，一鸣惊人", author: "司马迁" },
+            { text: "菩提只向心觅，何劳向外求玄", author: "慧能" },
+            { text: "独与天地精神往来", author: "庄子" },
+            // ===== 新增 · 鼓励与减压 =====
+            { text: "你所感受到的疲惫，不是因为你不够好，而是因为你一直在努力", author: "佚名" },
+            { text: "允许自己有低谷期，低谷不是终点，而是蓄力的开始", author: "佚名" },
+            { text: "你已经很了不起了，只是你自己还没发现", author: "佚名" },
+            { text: "别怕慢，只要你在路上", author: "佚名" },
+            { text: "每一个疲惫的夜晚，都是为了迎接更好的清晨", author: "佚名" },
+            { text: "你值得这世间所有的美好", author: "佚名" },
+            { text: "给自己一点时间，你比你以为的更强大", author: "佚名" },
+            { text: "人生没有标准时间表，每朵花都有自己绽放的季节", author: "佚名" },
+            { text: "你现在经历的一切，都是在为未来的你铺路", author: "佚名" },
+            { text: "每一次跌倒都是在学习如何站起来", author: "佚名" },
+            { text: "所有的弯路都是必经之路", author: "佚名" },
+            { text: "你已经很勇敢了，承认脆弱也是一种勇气", author: "佚名" },
+            { text: "无论今天多么糟糕，明天又是新的一天", author: "《乱世佳人》" },
+            { text: "你只管往前走，那些沿途的风景终将照亮你的路", author: "佚名" },
+            { text: "生活给你的磨砺，是为了让你在未来闪闪发光", author: "佚名" },
+            { text: "你正在经历的一切，终将成为你最珍贵的勋章", author: "佚名" },
+            { text: "风雨之后不一定有彩虹，但你一定比风雨前更强大", author: "佚名" },
+            { text: "所有的辛苦都不会白费，它们正在悄悄变成你的力量", author: "佚名" },
+            { text: "温柔地对待自己，你值得被自己善待", author: "佚名" },
+            { text: "即使再小的光，也能照亮黑暗", author: "佚名" },
+            { text: "你不必向任何人证明自己，你的存在本身就是意义", author: "佚名" },
+            { text: "不完美也没关系，这个世界本来就不完美", author: "佚名" },
+            { text: "每一个难熬的日子，都是未来的勋章", author: "佚名" },
+            { text: "生活不会一直难下去，转机就在前方", author: "佚名" },
+            { text: "你不必那么拼命，活着本身就是一种勇敢", author: "佚名" },
+            { text: "此刻的你正在经历阵痛，但阵痛之后是新生", author: "佚名" },
+            { text: "所有的等待都有意义，所有的坚持终将花开", author: "佚名" },
+            { text: "你不需要成为任何人，你只需要成为你自己", author: "佚名" },
+            { text: "生活从来不会亏待认真的人", author: "佚名" },
+            { text: "慢慢来，好戏都在后头", author: "佚名" },
+            { text: "当你觉得坚持不住的时候，再坚持一下", author: "佚名" },
+            { text: "没有人能定义你的人生，除了你自己", author: "佚名" },
+            { text: "你已经熬过了很多你以为熬不过去的日子", author: "佚名" },
+            { text: "别小看自己，你比你以为的更坚强", author: "佚名" },
+            { text: "此刻的困难，不过是未来故事里的一个转折", author: "佚名" },
+            { text: "你不需要完美，你只需要真实", author: "佚名" },
+            { text: "所有的不容易，都是因为你在走上坡路", author: "佚名" },
+            { text: "别急，最好的总会在不经意间到来", author: "佚名" },
+            { text: "累了就歇一歇，但不轻言放弃", author: "佚名" },
+            { text: "今天的你比昨天的你更强大，哪怕只是一点点", author: "佚名" },
+            { text: "每一个难熬的夜晚，都在酝酿一个更好的明天", author: "佚名" },
+            { text: "你不是一个人在走，总有人默默为你加油", author: "佚名" },
+            { text: "给生活一点时间，它会给你答案", author: "佚名" },
+            { text: "不管现在有多难，请相信，未来一定会更好", author: "佚名" },
+            { text: "每一个清晨都是新的开始，昨天的烦恼就留在昨天", author: "佚名" },
+            { text: "你比你以为的更被爱，你比你以为的更被需要", author: "佚名" },
+            { text: "生活不是一场冲刺，而是一场马拉松， pace yourself", author: "佚名" },
+            { text: "你已经很棒了，只是这个世界太喧嚣，你听不到自己的掌声", author: "佚名" },
+            { text: "不要因为一次失败就否定自己，你还有无数次机会", author: "佚名" },
+            { text: "所有的黑夜都有尽头，你离天亮只差一个坚持", author: "佚名" },
+            // ===== 安抚焦虑 =====
+            { text: "你不需要每一天都充满斗志，偶尔躺平也是一种自爱", author: "佚名" },
+            { text: "焦虑只是暂时的天气，不是你的整个世界", author: "佚名" },
+            { text: "你害怕的事情，大多数都不会发生", author: "佚名" },
+            { text: "深呼吸，这一刻你很安全", author: "佚名" },
+            { text: "你不需要掌控一切，有些事情顺其自然就好", author: "佚名" },
+            { text: "给自己一杯茶的时间，世界不会因此崩塌", author: "佚名" },
+            { text: "不必为还没发生的事提前难过", author: "佚名" },
+            { text: "紧张的时候，告诉自己：我已经在路上了", author: "佚名" },
+            { text: "你可以慢慢来，没有人拿着秒表在催你", author: "佚名" },
+            { text: "今天做不到也没关系，明天又是新的机会", author: "佚名" },
+            { text: "允许事情不按计划来，意外里也藏着惊喜", author: "佚名" },
+            { text: "你不需要时刻紧绷，放松下来天也不会塌", author: "佚名" },
+            { text: "把大问题拆成小步骤，一步一步就不那么可怕了", author: "佚名" },
+            { text: "你不是在拖延，你只是在积蓄勇气", author: "佚名" },
+            { text: "混乱只是暂时的，秩序会慢慢回来", author: "佚名" },
+            { text: "你的内心比你想的要稳，它会带你度过这一切", author: "佚名" },
+            { text: "别跟自己的情绪对抗，接纳它，它就会过去", author: "佚名" },
+            { text: "不是所有事情都需要立刻解决，有些问题放着放着就没了", author: "佚名" },
+            { text: "你此刻的焦虑，未来的你会笑着回忆", author: "佚名" },
+            { text: "你比自己以为的更能扛", author: "佚名" },
+            { text: "给自己一个拥抱，你已经很努力了", author: "佚名" },
+            { text: "不要因为害怕结果就不敢开始", author: "佚名" },
+            { text: "你焦虑是因为你在乎，在乎是因为你认真，这本身就是力量", author: "佚名" },
+            { text: "慌张的时候停下来三秒，世界不会因为三秒而改变", author: "佚名" },
+            { text: "很多事情没你想的那么严重，天真的塌不下来", author: "佚名" },
+            // ===== 相信未来 =====
+            { text: "黎明前的黑暗最深，但天一定会亮", author: "佚名" },
+            { text: "冬天的尽头一定是春天", author: "佚名" },
+            { text: "所有失去的，都会以另一种方式回到你身边", author: "佚名" },
+            { text: "现在的难，都是未来笑着说出来的故事", author: "佚名" },
+            { text: "人生没有永远的夜晚，天亮只是时间问题", author: "佚名" },
+            { text: "每一段黑暗的隧道尽头都有光", author: "佚名" },
+            { text: "你正在经历的一切，都是为了更好的将来做准备", author: "佚名" },
+            { text: "没有一个冬天不可逾越，没有一个春天不会来临", author: "佚名" },
+            { text: "现在不好没关系，好戏还在后头", author: "佚名" },
+            { text: "那些让你哭的事，总有一天你会笑着讲出来", author: "佚名" },
+            { text: "时间是最好的答案，它会证明一切值得", author: "佚名" },
+            { text: "生活正在偷偷为你准备惊喜，请耐心等待", author: "佚名" },
+            { text: "最难的日子已经过去了，接下来的每一天都在变好", author: "佚名" },
+            { text: "好运正在赶来的路上，只是路上有点堵", author: "佚名" },
+            { text: "你受过的苦，终将照亮你前行的路", author: "佚名" },
+            { text: "熬过最难的那段，接下来都是上坡", author: "佚名" },
+            { text: "你看，你已经从那么多觉得过不去的日子里走过来了", author: "佚名" },
+            { text: "所有的等待都不会被辜负", author: "佚名" },
+            { text: "人生最坏的结局不过是大器晚成", author: "佚名" },
+            { text: "好的事情正在路上，你要等", author: "佚名" },
+            { text: "现在的你比任何时候都更接近你想要的生活", author: "佚名" },
+            { text: "苦尽甘来，不是说说而已", author: "佚名" },
+            { text: "冬天已往，雨水止住过去了", author: "《雅歌》" },
+            { text: "你未来的样子，藏在现在的努力里", author: "佚名" },
+            // ===== 鼓起勇气 =====
+            { text: "害怕的时候，告诉自己：我可以害怕，但我依然会往前走", author: "佚名" },
+            { text: "勇敢不是不害怕，而是害怕了还继续走", author: "佚名" },
+            { text: "你比自己以为的更有力量", author: "佚名" },
+            { text: "每一次勇敢都是一次重生", author: "佚名" },
+            { text: "恐惧只是纸老虎，捅破它就什么都没有了", author: "佚名" },
+            { text: "跌倒了就站起来，没什么大不了的", author: "佚名" },
+            { text: "你已经勇敢了一万次，再多一次又何妨", author: "佚名" },
+            { text: "不确定的时候，就去做那个让你害怕的选择", author: "佚名" },
+            { text: "人生最大的遗憾不是失败，而是没有尝试", author: "佚名" },
+            { text: "走出去，世界才会为你让路", author: "佚名" },
+            { text: "别怕犯错，犯错说明你在行动", author: "佚名" },
+            { text: "你害怕面对的，往往没有你想的那么可怕", author: "佚名" },
+            { text: "先迈出第一步，路自然就出来了", author: "佚名" },
+            { text: "犹豫不决比做错选择更消耗你", author: "佚名" },
+            { text: "你不需要准备好了才开始，开始本身就是准备", author: "佚名" },
+            { text: "哪怕只是一小步，也是在往前走", author: "佚名" },
+            { text: "害怕未知很正常，但未知里藏着你想要的生活", author: "佚名" },
+            { text: "与其在犹豫中内耗，不如在行动中成长", author: "佚名" },
+            { text: "勇敢地跨出那一步，你会发现路比想象中宽", author: "佚名" },
+            { text: "不敢开始的人永远到不了终点", author: "佚名" },
+            { text: "你担心的结果，往往比现实更吓人", author: "佚名" },
+            { text: "做一个害怕但还是往前走的人", author: "佚名" },
+            { text: "不要让恐惧偷走你的可能性", author: "佚名" },
+            { text: "生活奖励的从来不是最聪明的人，而是最勇敢的人", author: "佚名" },
+            // ===== 温暖治愈 =====
+            { text: "这世界没那么好，但也没那么糟，而你比你想的更坚强", author: "佚名" },
+            { text: "你不是孤岛，总有人翻山越岭为你而来", author: "佚名" },
+            { text: "你难过的时候，月亮也在天上陪着你", author: "佚名" },
+            { text: "有人正在想念你，即使你不知道", author: "佚名" },
+            { text: "你的笑容对某人来说，就是整个世界的光", author: "佚名" },
+            { text: "世界很大，总有一个角落为你亮着灯", author: "佚名" },
+            { text: "你不需要完美才值得被爱，真实的你就够了", author: "佚名" },
+            { text: "那些让你流泪的日子，终将变成你最温柔的力量", author: "佚名" },
+            { text: "你不是一个人，你的感受有人懂", author: "佚名" },
+            { text: "即使世界很冷，你的心可以很暖", author: "佚名" },
+            { text: "生活偶尔会和你开玩笑，但它是善意的", author: "佚名" },
+            { text: "你值得被好好对待，包括被自己好好对待", author: "佚名" },
+            { text: "难过的时候看看天空，它那么大，一定容得下你的委屈", author: "佚名" },
+            { text: "有人在你看不到的地方，默默为你祈祷", author: "佚名" },
+            { text: "你的存在，让这个世界多了一份温暖", author: "佚名" },
+            { text: "就算全世界都不理解你，也要对自己温柔", author: "佚名" },
+            { text: "你不必总是坚强，偶尔示弱也是一种勇敢", author: "佚名" },
+            { text: "流泪不代表软弱，那只是心在排毒", author: "佚名" },
+            { text: "你很重要，比你以为的重要得多", author: "佚名" },
+            { text: "总有一天，你会感谢现在没有放弃的自己", author: "佚名" },
+            { text: "你是被这个世界需要的，只是你还没发现", author: "佚名" },
+            { text: "你的疲惫不是软弱，而是你一直在用力生活的证据", author: "佚名" },
+            { text: "无论今天多难，记住：你已经撑过了100%的坏日子", author: "佚名" },
+            { text: "世界欠你的温柔，终有一天会加倍还给你", author: "佚名" },
+            // ===== 放下执念 =====
+            { text: "有些事想不通就别想了，生活不是每道题都有答案", author: "佚名" },
+            { text: "放下不是放弃，而是放过自己", author: "佚名" },
+            { text: "不是所有的事情都需要一个结果", author: "佚名" },
+            { text: "你执着的东西，往往是最让你痛苦的", author: "佚名" },
+            { text: "有些路走不通就转弯，别跟自己过不去", author: "佚名" },
+            { text: "该来的会来，该走的留不住，顺其自然就好", author: "佚名" },
+            { text: "执着于过去，就看不到未来的风景", author: "佚名" },
+            { text: "你放不下的不是那件事，而是你付出的时间和感情", author: "佚名" },
+            { text: "紧握拳头什么都抓不住，张开双手才能拥抱世界", author: "佚名" },
+            { text: "不必纠结对错，每段经历都有它的意义", author: "佚名" },
+            { text: "已经发生的事无法改变，但你可以改变对它的看法", author: "佚名" },
+            { text: "别为打翻的牛奶哭泣，前面还有整片牧场", author: "佚名" },
+            { text: "有些告别是为了更好的相遇", author: "佚名" },
+            { text: "你无法改变风的方向，但你可以调整自己的帆", author: "佚名" },
+            { text: "释怀不是忘记，而是想起时不再心痛", author: "佚名" },
+            { text: "不是所有的告别都是遗憾，有些是成全", author: "佚名" },
+            { text: "放过那些伤害过你的人，不是为了他们，是为了你自己", author: "佚名" },
+            { text: "过去是一张废票，未来才是一张期票", author: "佚名" },
+            { text: "人生如茶，空杯以对，才有喝不完的好茶", author: "佚名" },
+            { text: "背得太多走不远，该放下的就放下吧", author: "佚名" },
+            // ===== 自我肯定 =====
+            { text: "你不必证明自己，你本就足够好", author: "佚名" },
+            { text: "你不需要别人的认可来确认自己的价值", author: "佚名" },
+            { text: "你有你独特的光芒，不需要和任何人比较", author: "佚名" },
+            { text: "你的人生不需要旁人打分", author: "佚名" },
+            { text: "平凡不代表平庸，安静也是一种力量", author: "佚名" },
+            { text: "你只需要比昨天的自己好一点就够了", author: "佚名" },
+            { text: "不要用别人的尺子量自己，你自带刻度", author: "佚名" },
+            { text: "你走你的路，不必回头看别人", author: "佚名" },
+            { text: "你不需要解释你是谁，懂你的人自然会懂", author: "佚名" },
+            { text: "真正的自信，是不再需要向任何人证明什么", author: "佚名" },
+            { text: "你不是不够好，你只是对自己太严格", author: "佚名" },
+            { text: "允许自己不优秀，允许自己慢慢来", author: "佚名" },
+            { text: "你的价值不由你的成绩、收入或外貌决定", author: "佚名" },
+            { text: "你本身就是完整的，不需要另一半来补全", author: "佚名" },
+            { text: "别人的评价只是他们的看法，不是你的定义", author: "佚名" },
+            { text: "你不需要成为最好的，你只需要成为你自己", author: "佚名" }
+        ];
+
+        let currentQuoteIndex = -1;
+        let typeTimer = null;
+        let autoInterval = null;
+        let progressInterval = null;
+        const SWITCH_INTERVAL = 30000;
+        const TYPE_SPEED = 120;
+
+        function getRandomQuote() {
+            let idx;
+            do {
+                idx = Math.floor(Math.random() * quotesLibrary.length);
+            } while (quotesLibrary.length > 1 && idx === currentQuoteIndex);
+            currentQuoteIndex = idx;
+            return quotesLibrary[idx];
+        }
+
+        function clearTimers() {
+            if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
+            if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+            if (progressInterval) { clearInterval(progressInterval); progressInterval = null; }
+        }
+
+        function typeWrite(text, author) {
+            const textEl = document.getElementById('quoteText');
+            const authorEl = document.getElementById('quoteAuthor');
+            const progressEl = document.getElementById('progressBar');
+
+            textEl.innerHTML = '';
+            authorEl.textContent = '';
+            authorEl.classList.remove('visible');
+            progressEl.style.width = '0%';
+
+            const chars = text.split('');
+            let i = 0;
+
+            function typeNext() {
+                if (i < chars.length) {
+                    const span = document.createElement('span');
+                    span.className = 'char';
+                    span.textContent = chars[i];
+                    span.style.animationDelay = '0s';
+                    textEl.appendChild(span);
+
+                    // 添加闪烁光标到最后
+                    const existingCursor = textEl.querySelector('.cursor');
+                    if (existingCursor) existingCursor.remove();
+                    const cursor = document.createElement('span');
+                    cursor.className = 'cursor';
+                    textEl.appendChild(cursor);
+
+                    i++;
+                    typeTimer = setTimeout(typeNext, TYPE_SPEED);
+                } else {
+                    // 打字结束，移除光标，显示作者
+                    const cursor = textEl.querySelector('.cursor');
+                    if (cursor) cursor.remove();
+
+                    if (author) {
+                        authorEl.textContent = `—— ${author} ——`;
+                        authorEl.classList.add('visible');
+                    }
+
+                    // 启动进度条
+                    let progress = 0;
+                    const step = 100 / (SWITCH_INTERVAL / 100);
+                    progressInterval = setInterval(() => {
+                        progress += step;
+                        progressEl.style.width = Math.min(progress, 100) + '%';
+                    }, 100);
+
+                    // 启动自动切换倒计时
+                    autoInterval = setTimeout(() => {
+                        showNextQuote();
+                    }, SWITCH_INTERVAL);
+                }
+            }
+
+            typeNext();
+        }
+
+        function showNextQuote() {
+            clearTimers();
+            const quote = getRandomQuote();
+            typeWrite(quote.text, quote.author || '佚名');
+        }
+
+        function init() {
+            showNextQuote();
+        }
+
+        init();
+
+        // 点击屏幕切换
+        document.addEventListener('click', (e) => {
+            showNextQuote();
+        });
+
+        // 全屏切换
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        // 按 F 键切换全屏
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'f' || e.key === 'F') {
+                e.preventDefault();
+                toggleFullscreen();
+            }
+            if (e.code === 'Space') {
+                e.preventDefault();
+                showNextQuote();
+            }
+        });
+
+        // 双击也可切换全屏
+        document.addEventListener('dblclick', () => {
+            toggleFullscreen();
+        });
+    </script>
+</body>
+</html>

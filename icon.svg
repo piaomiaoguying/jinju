@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#0a0a1a"/>
+    </linearGradient>
+    <linearGradient id="textGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0c3fc"/>
+      <stop offset="35%" stop-color="#8ec5fc"/>
+      <stop offset="65%" stop-color="#c2e9fb"/>
+      <stop offset="100%" stop-color="#fbc2eb"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <!-- 背景 -->
+  <rect width="1024" height="1024" rx="200" fill="url(#bg)"/>
+  <!-- 光晕 -->
+  <ellipse cx="512" cy="400" rx="350" ry="250" fill="rgba(120,80,200,0.12)"/>
+  <ellipse cx="350" cy="300" rx="200" ry="180" fill="rgba(80,160,220,0.08)"/>
+  <!-- 金字 -->
+  <text x="512" y="680" text-anchor="middle" font-family="STKaiti, KaiTi, SimSun, serif" font-size="580" font-weight="bold" fill="url(#textGrad)" filter="url(#glow)">金</text>
+</svg>

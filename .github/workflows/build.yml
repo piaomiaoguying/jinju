@@ -1,0 +1,23 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install librsvg
+        run: brew install librsvg
+      - name: Validate source
+        run: bash tests/test-project.sh
+      - name: Build app
+        run: bash build.sh
+      - name: Verify app bundle
+        run: test -x Jinju.app/Contents/MacOS/Jinju
